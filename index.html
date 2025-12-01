@@ -1,0 +1,1508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Topper Routine - Timetable App</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #e2e8f0;
+        }
+        #confetti-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 100;
+        }
+        .modal-enter {
+            opacity: 0;
+            transform: scale(0.95);
+        }
+        .modal-enter-active {
+            opacity: 1;
+            transform: scale(1);
+            transition: opacity 300ms ease-out, transform 300ms ease-out;
+        }
+        .modal-exit {
+            opacity: 1;
+            transform: scale(1);
+        }
+        .modal-exit-active {
+            opacity: 0;
+            transform: scale(0.95);
+            transition: opacity 200ms ease-in, transform 200ms ease-in;
+        }
+        .phase-card {
+            transition: all 0.3s ease;
+        }
+        .active-task {
+            border-left: 4px solid #22c55e;
+            background-color: rgba(34, 197, 94, 0.1);
+            transform: scale(1.01);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+        }
+        /* Checkbox & Row Styles */
+        .task-row-done {
+            background-color: rgba(20, 83, 45, 0.3) !important; /* Darker Green Background */
+            border-left-color: #22c55e !important; /* Green-500 */
+        }
+        .task-text-done {
+            text-decoration: line-through;
+            color: #4ade80 !important; /* Green-400 */
+            text-decoration-thickness: 2px;
+            opacity: 0.8;
+        }
+        /* Ensure tick is visible */
+        .checkbox-tick {
+            transition: opacity 0.2s ease;
+        }
+        .checkbox-input:checked ~ .checkbox-tick {
+            opacity: 1 !important;
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+        @keyframes pulse-slow {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        .animate-pulse-slow {
+            animation: pulse-slow 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        
+        /* Rest Day Animations */
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+        .animate-float { animation: float 6s ease-in-out infinite; }
+        
+        @keyframes breathe {
+            0%, 100% { border-color: rgba(45, 212, 191, 0.3); box-shadow: 0 0 15px rgba(45, 212, 191, 0.1); }
+            50% { border-color: rgba(45, 212, 191, 0.8); box-shadow: 0 0 25px rgba(45, 212, 191, 0.3); }
+        }
+        .animate-breathe { animation: breathe 4s ease-in-out infinite; }
+
+        /* Fun Day Animations */
+        @keyframes gradient-x {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        .bg-party {
+            background: linear-gradient(270deg, #4f46e5, #9333ea, #db2777);
+            background-size: 200% 200%;
+            animation: gradient-x 5s ease infinite;
+        }
+        
+        /* Rest Day Animations */
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+        .animate-float { animation: float 6s ease-in-out infinite; }
+        
+        @keyframes breathe {
+            0%, 100% { border-color: rgba(45, 212, 191, 0.3); box-shadow: 0 0 15px rgba(45, 212, 191, 0.1); }
+            50% { border-color: rgba(45, 212, 191, 0.8); box-shadow: 0 0 25px rgba(45, 212, 191, 0.3); }
+        }
+        .animate-breathe { animation: breathe 4s ease-in-out infinite; }
+
+        /* Fun Day Animations */
+        @keyframes gradient-x {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        .bg-party {
+            background: linear-gradient(270deg, #4f46e5, #9333ea, #db2777);
+            background-size: 200% 200%;
+            animation: gradient-x 5s ease infinite;
+        }
+
+        .fab-button {
+            box-shadow: 0 10px 25px -5px rgba(59, 130, 246, 0.5); 
+        }
+        .fab-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 15px 30px -5px rgba(59, 130, 246, 0.6);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center pb-24 relative">
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- Header / Status Bar -->
+    <header class="w-full max-w-3xl sticky top-0 z-50 bg-slate-900/95 backdrop-blur border-b border-slate-700 shadow-lg p-4">
+        <div id="quote-container" class="mb-2 text-xs text-center italic text-blue-300/80 hidden md:block">
+            <!-- Quote injected here -->
+        </div>
+        <div class="flex justify-between items-center">
+            <div>
+                <h1 class="text-xl font-bold text-white tracking-tight">Topper<span class="text-blue-500">Routine</span></h1>
+                <div id="day-indicator" class="text-xs font-mono text-slate-400 uppercase">Loading...</div>
+            </div>
+            <div class="text-right flex flex-col items-end">
+                <div class="flex items-center gap-3">
+                    <!-- Streak Widget -->
+                    <div id="streak-container" class="hidden md:flex items-center gap-1 bg-orange-500/10 px-2 py-1 rounded border border-orange-500/20 text-orange-400 font-bold text-xs" title="Current Streak">
+                        <span class="animate-pulse">🔥</span>
+                        <span id="streak-count">0 Days</span>
+                    </div>
+
+                    <button onclick="window.location.reload()" class="text-slate-400 hover:text-white transition-colors" title="Refresh App">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                        </svg>
+                    </button>
+                    <div id="clock" class="text-2xl font-mono font-bold text-white">00:00</div>
+                </div>
+                <div id="status-badge" class="text-xs px-2 py-0.5 rounded-full bg-slate-700 inline-block">Loading...</div>
+            </div>
+        </div>
+        <!-- Progress Bar -->
+        <div class="w-full bg-slate-800 h-1 mt-3 rounded-full overflow-hidden">
+            <div id="day-progress" class="bg-blue-500 h-full w-0 transition-all duration-1000"></div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="w-full max-w-3xl p-4 space-y-6" id="main-container">
+        
+        <!-- Dashboard Widget (New Feature) -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Next Event Countdown -->
+            <div class="bg-slate-800/80 border border-slate-700 p-4 rounded-xl shadow-sm flex flex-col justify-center relative overflow-hidden group">
+                <div class="absolute top-0 right-0 w-16 h-16 bg-blue-500/10 rounded-bl-full -mr-8 -mt-8 transition-transform group-hover:scale-150"></div>
+                <h3 class="text-slate-400 text-xs uppercase tracking-wider font-bold mb-1">⏳ Up Next</h3>
+                <div id="next-event-name" class="font-bold text-white truncate">Searching...</div>
+                <div id="next-event-timer" class="text-sm text-blue-400 font-mono mt-1">00m 00s</div>
+            </div>
+
+            <!-- Hydration Tracker (New Feature) -->
+            <div class="bg-blue-900/20 border border-blue-800/50 p-4 rounded-xl shadow-sm flex flex-col justify-center relative overflow-hidden">
+                <div class="flex justify-between items-end mb-2">
+                    <div>
+                        <h3 class="text-blue-300 text-xs uppercase tracking-wider font-bold flex items-center gap-1">
+                            💧 Hydration
+                        </h3>
+                        <div class="mt-1">
+                            <span id="water-count" class="text-xl font-bold text-white">0</span>
+                            <span class="text-xs text-blue-300">/ 2500 ml</span>
+                        </div>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="removeWater()" class="bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-bold px-3 py-1.5 rounded shadow active:scale-95 transition-all" title="Undo">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4" />
+                            </svg>
+                        </button>
+                        <button onclick="addWater()" class="bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-3 py-1.5 rounded shadow active:scale-95 transition-all">
+                            + 250ml
+                        </button>
+                        <button onclick="openSettings()" class="bg-slate-700 hover:bg-slate-600 text-slate-300 text-xs font-bold px-2 py-1.5 rounded shadow active:scale-95 transition-all ml-1" title="Settings">
+                            ⚙️
+                        </button>
+                    </div>
+                </div>
+                <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                    <div id="water-bar" class="bg-blue-400 h-full w-0 transition-all duration-500 shadow-[0_0_10px_rgba(96,165,250,0.5)]"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Timeline Container -->
+        <div id="timeline-container" class="space-y-6">
+            <!-- Content injected by JS -->
+        </div>
+    </main>
+
+    <!-- Info Modal -->
+    <div id="info-modal" class="fixed inset-0 bg-black/80 z-[60] hidden flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-slate-800 rounded-xl border border-slate-600 w-full max-w-md p-6 relative shadow-2xl">
+            <button onclick="closeModal()" class="absolute top-3 right-3 text-slate-400 hover:text-white">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <h3 id="modal-title" class="text-xl font-bold text-white mb-3">Title</h3>
+            <div id="modal-content" class="text-slate-300 text-sm space-y-3 overflow-y-auto max-h-[60vh]">
+                <!-- Content -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Timer Modal -->
+    <div id="timer-modal" class="fixed inset-0 bg-black/90 z-[70] hidden flex items-center justify-center p-4 backdrop-blur-md">
+        <div class="bg-slate-900 rounded-2xl border border-slate-700 w-full max-w-sm p-6 relative shadow-2xl flex flex-col items-center">
+            <button onclick="toggleTimerModal()" class="absolute top-4 right-4 text-slate-500 hover:text-white">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+            
+            <h3 class="text-slate-400 uppercase tracking-widest text-xs font-bold mb-6">Focus Timer</h3>
+            
+            <div id="timer-display" class="text-7xl font-mono font-bold text-white mb-8 tracking-tighter tabular-nums">
+                50:00
+            </div>
+
+            <!-- Controls -->
+            <div class="flex gap-4 w-full mb-8">
+                <button id="timer-toggle-btn" onclick="toggleTimerState()" class="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-xl transition-all active:scale-95 flex justify-center items-center gap-2">
+                    <svg id="play-icon" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" />
+                    </svg>
+                    <span id="timer-btn-text">START</span>
+                </button>
+                <button onclick="resetTimer()" class="px-4 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600 font-bold rounded-xl transition-all active:scale-95" title="Reset">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z" clip-rule="evenodd" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Presets -->
+            <div class="grid grid-cols-3 gap-2 w-full">
+                <button onclick="setTimer(50)" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 py-2 rounded-lg text-xs font-bold transition-colors">
+                    🧠 50m Work
+                </button>
+                <button onclick="setTimer(20)" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 py-2 rounded-lg text-xs font-bold transition-colors">
+                    💤 20m Nap
+                </button>
+                <button onclick="setTimer(10)" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 py-2 rounded-lg text-xs font-bold transition-colors">
+                    🧘 10m Break
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="fixed inset-0 bg-black/80 z-[80] hidden flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-slate-800 rounded-xl border border-slate-600 w-full max-w-xs p-6 relative shadow-2xl">
+            <button onclick="toggleSettings()" class="absolute top-3 right-3 text-slate-400 hover:text-white">✕</button>
+            <h3 class="text-xl font-bold text-white mb-4">App Settings</h3>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Daily Water Goal (ml)</label>
+                    <input type="number" id="setting-water-goal" class="w-full bg-slate-900 border border-slate-700 rounded p-2 text-white focus:border-blue-500 outline-none" value="2500" onchange="saveSettings()">
+                </div>
+
+                <div class="flex items-center justify-between">
+                    <label class="text-sm text-slate-300">Sound Effects</label>
+                    <input type="checkbox" id="setting-sound" class="w-4 h-4" onchange="saveSettings()">
+                </div>
+
+                <div class="flex items-center justify-between">
+                    <label class="text-sm text-slate-300">Notifications</label>
+                    <input type="checkbox" id="setting-notif" class="w-4 h-4" onchange="requestNotifPermission()">
+                </div>
+            </div>
+            
+            <div class="mt-6 pt-4 border-t border-slate-700 space-y-3">
+                <button onclick="resetRoutine()" class="w-full bg-red-900/30 hover:bg-red-900/50 text-red-400 border border-red-900/50 text-xs font-bold py-2 rounded transition-colors">
+                    🔄 Reset Routine to Default
+                </button>
+                <div class="text-xs text-slate-500 text-center">
+                    Settings are saved automatically.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Task Modal -->
+    <div id="edit-modal" class="fixed inset-0 bg-black/80 z-[90] hidden flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-slate-900 rounded-xl border border-slate-600 w-full max-w-md p-6 relative shadow-2xl max-h-[90vh] overflow-y-auto">
+            <button onclick="closeEditModal()" class="absolute top-3 right-3 text-slate-400 hover:text-white">✕</button>
+            <h3 class="text-xl font-bold text-white mb-4">Edit Task</h3>
+            
+            <div class="space-y-3">
+                <input type="hidden" id="edit-id">
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Title</label>
+                    <input type="text" id="edit-title" class="w-full bg-slate-800 border border-slate-700 rounded p-2 text-white focus:border-blue-500 outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Start Time</label>
+                        <input type="time" id="edit-start" class="w-full bg-slate-800 border border-slate-700 rounded p-2 text-white focus:border-blue-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-400 uppercase mb-1">End Time</label>
+                        <input type="time" id="edit-end" class="w-full bg-slate-800 border border-slate-700 rounded p-2 text-white focus:border-blue-500 outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Description</label>
+                    <input type="text" id="edit-desc" class="w-full bg-slate-800 border border-slate-700 rounded p-2 text-white focus:border-blue-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Details (HTML Allowed)</label>
+                    <textarea id="edit-details" rows="4" class="w-full bg-slate-800 border border-slate-700 rounded p-2 text-white focus:border-blue-500 outline-none text-sm font-mono"></textarea>
+                </div>
+            </div>
+            
+            <button onclick="saveTaskEdit()" class="mt-6 w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-lg transition-all active:scale-95">
+                💾 Save Changes
+            </button>
+        </div>
+    </div>
+
+    <!-- Floating Action Button -->
+    <button onclick="toggleTimerModal()" class="fab-button fixed bottom-6 right-6 bg-blue-600 text-white p-4 rounded-full shadow-2xl z-50 flex items-center justify-center transition-transform active:scale-90">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+    </button>
+
+    <script>
+        // --- DATA: THE ROUTINE ---
+        const defaultRoutineData = [
+            {
+                phaseId: 1,
+                title: "PHASE 1: BIOLOGICAL IGNITION",
+                icon: "🌅",
+                color: "text-orange-400",
+                bg: "bg-orange-500/10",
+                items: [
+                    {
+                        id: "wake",
+                        start: "06:40",
+                        end: "06:45",
+                        title: "WAKE UP (Military Precision)",
+                        desc: "Alarm far away. Stand immediately.",
+                        details: "<strong>Hydration:</strong> Drink 500ml Water + pinch of Pink Salt (Only on sprint days).<br><br><em>Science: Your brain is 75% water; you cannot study or run if dehydrated.</em>"
+                    },
+                    {
+                        id: "solar",
+                        start: "06:45",
+                        end: "06:55",
+                        title: "SOLAR LOADING",
+                        desc: "Watch sunrise. Set circadian rhythm.",
+                        details: "Stand at window/balcony.<br><strong>Watch sunrise at 06:47 AM.</strong><br><br><em>Science: Sets circadian rhythm to focus now and sleep perfectly tonight.</em>"
+                    },
+                    {
+                        id: "fuel",
+                        start: "07:00",
+                        end: "07:15",
+                        title: "PRE-WORKOUT FUEL",
+                        desc: "Banana + Walnuts + Box Breathing.",
+                        details: "<strong>Eat:</strong> Half a Banana + 5 Walnuts.<br><strong>Breathe:</strong> 5 mins 'Box Breathing' (4 in, 4 hold, 4 out, 4 hold)."
+                    },
+                    {
+                        id: "explosiveness",
+                        start: "07:15",
+                        end: "07:45",
+                        title: "EXPLOSIVENESS LAB (INDOORS)",
+                        desc: "Vertical Jumps, Broad Jumps, Core.",
+                        details: "<strong>Location:</strong> Bedroom/Living Room.<br><br>1. <strong>Vertical Jumps:</strong> 2 Sets x 6 Reps.<br>2. <strong>Standing Broad Jump:</strong> 2 Sets x 5 Reps (Try to beat distance).<br>3. <strong>Core:</strong> Plank (1 min) + Leg Raises (2 sets of 10). <br><br><em>Science: Activates fast-twitch muscle fibers for sprinting.</em>"
+                    }
+                ]
+            },
+            {
+                phaseId: 2,
+                title: "PHASE 2: OUTDOOR VELOCITY",
+                icon: "🏃",
+                color: "text-green-400",
+                bg: "bg-green-500/10",
+                items: [
+                    {
+                        id: "sprints",
+                        start: "07:50",
+                        end: "08:20",
+                        title: "SPEED WORK & RECOVERY",
+                        desc: "Marching High Knees. Silent Mountain Climbers.",
+                        details: "<strong>Warmup:</strong> 2 minutes light marching + ankle circles.<br><br> <strong> The 'Silent Sprint' Circuit:</strong><br><br><strong>Marching High Knees (45s):</strong> Perfect posture, core tight, silent landings.<br> <strong>Silent Mountain Climbers (30s):</strong> 100% Max Velocity (Imagine the Cheetah). Move feet fast, no thumping.<br> <strong>Recovery:</strong> Rest 1 minute.<br> <strong>Repeat:</strong> 3 Rounds.<br><br> <em>Science: Spikes heart rate to release BDNF (Brain Fuel) for studying immediately after.</em><br><br> <strong>AFTER 3 ROUNDS:</strong><br> Standing Toe Touch (Hold 30-40s). Keep knees soft, bend from hips."
+                    }
+                ]
+            },
+            {
+                phaseId: 3,
+                title: "PHASE 3: ACADEMIC BLOCK",
+                icon: "🧠",
+                color: "text-blue-400",
+                bg: "bg-blue-500/10",
+                items: [
+                    {
+                        id: "shower",
+                        start: "08:30",
+                        end: "08:45",
+                        title: "COLD SHOWER",
+                        desc: "End with 2 mins cold water.",
+                        details: "Start warm, end with 2 mins Cool/Cold water to wake up the brain."
+                    },
+                    {
+                        id: "breakfast",
+                        start: "08:45",
+                        end: "09:00",
+                        title: "BRAIN BREAKFAST",
+                        desc: "Eggs, Oatmeal, Milk.",
+                        details: "<strong>3 Boiled Eggs:</strong> Choline for memory.<br><strong>Oatmeal:</strong> Sustained energy.<br><strong>Milk:</strong> Calcium/Bone growth."
+                    },
+                    {
+                        id: "deepwork1",
+                        start: "09:00",
+                        end: "09:50",
+                        title: "Subject 1: The Hardest",
+                        desc: "Math/Physics. Active Recall.",
+                        details: "<strong>NO PHONE.</strong><br>Don't just read; solve problems.<br><em>Active Recall method.</em>"
+                    },
+                    {
+                        id: "break1",
+                        start: "09:50",
+                        end: "10:00",
+                        title: "Break",
+                        desc: "Stretch, hydrate. No screens.",
+                        details: "Drink 3-4 sips water. Look out window. NO SCREENS."
+                    },
+                    {
+                        id: "deepwork2",
+                        start: "10:00",
+                        end: "10:50",
+                        title: "Subject 2: Memorization",
+                        desc: "History/Bio. Flashcards.",
+                        details: "Use flashcards for memorization."
+                    },
+                    {
+                        id: "break2",
+                        start: "10:50",
+                        end: "11:00",
+                        title: "Break",
+                        desc: "Walk, hydrate.",
+                        details: "Walk around house. Tiny hydration boosts memory."
+                    },
+                    {
+                        id: "deepwork3",
+                        start: "11:00",
+                        end: "12:00",
+                        title: "Subject 3: Languages/Practice",
+                        desc: "Review notes.",
+                        details: "General practice and review."
+                    }
+                ]
+            },
+            {
+                phaseId: 4,
+                title: "PHASE 4: RECHARGE",
+                icon: "🥗",
+                color: "text-yellow-400",
+                bg: "bg-yellow-500/10",
+                items: [
+                    {
+                        id: "lunch",
+                        start: "12:00",
+                        end: "12:45",
+                        title: "LUNCH",
+                        desc: "Protein + Rice + Veggies.",
+                        details: "Chicken Breast/Fish + Rice + Steamed Veggies.<br>Drink 500ml Water."
+                    },
+                    {
+                        id: "nap",
+                        start: "12:45",
+                        end: "13:15",
+                        title: "THE SIESTA (Nap)",
+                        desc: "Strictly 20-25 mins.",
+                        details: "Do NOT exceed 30 mins.<br><em>Science: Moves info from Hippocampus to Neocortex (Long-term memory).</em>"
+                    }
+                ]
+            },
+            {
+                phaseId: 5,
+                title: "PHASE 5: SKILL MASTERY",
+                icon: "⚽",
+                color: "text-red-400",
+                bg: "bg-red-500/10",
+                items: [
+                    {
+                        id: "drills",
+                        start: "13:30",
+                        end: "15:15",
+                        title: "TECHNICAL DRILLS",
+                        desc: "Badminton & Soccer skills.",
+                        details: "<strong>Badminton:</strong> Wall Volley, Grip Switching, Shadow Footwork.<br><strong>Soccer:</strong> Sole Rolls, Inside-Outside touches.<br><strong>Study:</strong> Watch pro matches analysis (Lee Chong Wei, Rodri).<br><strong>Strength:</strong> Bulgarian Split Squats → Slow Squats → Wall Sit → Nordic Curls (Mon/Thu) → Calf Raises."
+                    },
+                    {
+                        id: "homework",
+                        start: "15:20",
+                        end: "16:00",
+                        title: "HOMEWORK / LIGHT STUDY",
+                        desc: "School tasks. 50/10 cycle.",
+                        details: "Finish remaining school tasks."
+                    }
+                ]
+            },
+            {
+                phaseId: 6,
+                title: "PHASE 6: RECOVERY",
+                icon: "🚶",
+                color: "text-teal-400",
+                bg: "bg-teal-500/10",
+                items: [
+                    {
+                        id: "walk",
+                        start: "17:00",
+                        end: "18:00", // Approximate end
+                        title: "SUNSET WALK",
+                        desc: "Optic Flow. Anxiety Relief.",
+                        details: "Just walk. Listen to music/podcast.<br><em>Science: Optic flow quiets the Amygdala.</em>"
+                    },
+                    {
+                        id: "dinner",
+                        start: "18:30",
+                        end: "19:00",
+                        title: "DINNER",
+                        desc: "Beef/Turkey + Carbs + Salad.",
+                        details: "Menu: Beef/Turkey/Beans + Pasta/Potato + Salad.<br>Drink: Water."
+                    }
+                ]
+            },
+            {
+                phaseId: 7,
+                title: "PHASE 7: FLEXIBILITY",
+                icon: "🧘",
+                color: "text-indigo-400",
+                bg: "bg-indigo-500/10",
+                items: [
+                    {
+                        id: "stretch",
+                        start: "19:30",
+                        end: "20:00",
+                        title: "SECRET STRETCHING",
+                        desc: "Hamstrings, Hips, Squat hold.",
+                        details: "<strong>Routine:</strong><br>1. Seated Double-Leg Forward Fold (30-40s).<br>2. Kneeling Lunge Stretch (40s each leg).<br>3. Butterfly Stretch (30s).<br>4. Deep Squat Hold (30s)."
+                    }
+                ]
+            },
+            {
+                phaseId: 8,
+                title: "PHASE 8: SLEEP PROTOCOL",
+                icon: "💤",
+                color: "text-purple-400",
+                bg: "bg-purple-500/10",
+                items: [
+                    {
+                        id: "hotshower",
+                        start: "20:30",
+                        end: "20:45",
+                        title: "HOT SHOWER",
+                        desc: "Triggers sleepiness.",
+                        details: "Temp: Hot/Warm.<br>Science: Rapid body cooling afterwards triggers sleepiness."
+                    },
+                    {
+                        id: "sunset",
+                        start: "20:45",
+                        end: "21:10",
+                        title: "DIGITAL SUNSET",
+                        desc: "PHONE AWAY. Read a book.",
+                        details: "<strong>Rule:</strong> Give phone to parents.<br>Blue light blocks Melatonin. Read a paper book."
+                    },
+                    {
+                        id: "sleep",
+                        start: "21:10",
+                        end: "23:59",
+                        title: "LIGHTS OUT",
+                        desc: "Sleep for Growth Hormone spike.",
+                        details: "Total darkness. Aim to be asleep by 9:30 PM."
+                    }
+                ]
+            }
+        ];
+
+        let routineData = JSON.parse(localStorage.getItem('topper_custom_routine')) || JSON.parse(JSON.stringify(defaultRoutineData));
+
+        // --- STATE & LOGIC ---
+        let currentDayType = 'REGULAR'; // REGULAR, REST, FUN
+        let lastActiveTaskId = null; 
+        let waterGoal = 2500;
+        let soundEnabled = false;
+        let notifEnabled = false;
+        let notifSentFor = []; // Track task IDs we've notified for today
+
+        // Quotes
+        const quotes = [
+            "The only way to do great work is to love what you do. - Steve Jobs",
+            "Success is not final, failure is not fatal: It is the courage to continue that counts. - Winston Churchill",
+            "Believe you can and you're halfway there. - Theodore Roosevelt",
+            "Don't watch the clock; do what it does. Keep going. - Sam Levenson",
+            "The future belongs to those who believe in the beauty of their dreams. - Eleanor Roosevelt",
+            "It does not matter how slowly you go as long as you do not stop. - Confucius",
+            "Hardships often prepare ordinary people for an extraordinary destiny. - C.S. Lewis",
+            "The secret of getting ahead is getting started. - Mark Twain",
+            "Quality is not an act, it is a habit. - Aristotle",
+            "Happiness is not something ready made. It comes from your own actions. - Dalai Lama",
+            "The best way to predict the future is to create it. - Peter Drucker",
+            "You miss 100% of the shots you don't take. - Wayne Gretzky",
+            "Don't be pushed around by the fears in your mind. Be led by the dreams in your heart. - Roy T. Bennett",
+            "Success usually comes to those who are too busy to be looking for it. - Henry David Thoreau",
+            "The only limit to our realization of tomorrow will be our doubts of today. - Franklin D. Roosevelt",
+            "The harder you work for something, the greater you'll feel when you achieve it.",
+            "Dream bigger. Do bigger.",
+            "Don't stop when you're tired. Stop when you're done.",
+            "Wake up with determination. Go to bed with satisfaction.",
+            "Little things make big days.",
+            "It's going to be hard, but hard does not mean impossible.",
+            "Push yourself, because no one else is going to do it for you.",
+            "Great things never come from comfort zones.",
+            "Dream it. Wish it. Do it.",
+            "Success is not just about making money. It's about making a difference.",
+            "The key to success is to focus on goals, not obstacles.",
+            "Work hard in silence, let your success be your noise.",
+            "Success is walking from failure to failure with no loss of enthusiasm. - Winston Churchill",
+            "Don't wait for opportunity. Create it.",
+            "I do what they won't, so I can become what they can't."
+        ];
+
+        function initSettings() {
+            waterGoal = parseInt(localStorage.getItem('topper_water_goal') || '2500');
+            soundEnabled = localStorage.getItem('topper_sound') === 'true';
+            notifEnabled = localStorage.getItem('topper_notif') === 'true';
+            
+            document.getElementById('setting-water-goal').value = waterGoal;
+            document.getElementById('setting-sound').checked = soundEnabled;
+            document.getElementById('setting-notif').checked = notifEnabled;
+
+            // --- QUOTE OF THE DAY LOGIC ---
+            const todayString = new Date().toDateString();
+            const savedDate = localStorage.getItem("quote_date");
+            let quoteIndex = localStorage.getItem("quote_index");
+
+            if (savedDate !== todayString || quoteIndex === null) {
+                quoteIndex = Math.floor(Math.random() * quotes.length);
+                localStorage.setItem("quote_index", quoteIndex);
+                localStorage.setItem("quote_date", todayString);
+            }
+
+            document.getElementById('quote-container').innerText = `"${quotes[quoteIndex]}"`;
+        }
+
+        function openSettings() {
+            document.getElementById('settings-modal').classList.remove('hidden');
+        }
+        function toggleSettings() {
+            document.getElementById('settings-modal').classList.add('hidden');
+        }
+        function saveSettings() {
+            waterGoal = parseInt(document.getElementById('setting-water-goal').value);
+            soundEnabled = document.getElementById('setting-sound').checked;
+            
+            localStorage.setItem('topper_water_goal', waterGoal);
+            localStorage.setItem('topper_sound', soundEnabled);
+            
+            updateWaterDisplay();
+        }
+        function requestNotifPermission() {
+            if (document.getElementById('setting-notif').checked) {
+                Notification.requestPermission().then(permission => {
+                    if (permission === "granted") {
+                        notifEnabled = true;
+                        localStorage.setItem('topper_notif', 'true');
+                        new Notification("Topper Routine", { body: "Notifications Enabled! 🚀" });
+                    } else {
+                        notifEnabled = false;
+                        document.getElementById('setting-notif').checked = false;
+                        localStorage.setItem('topper_notif', 'false');
+                    }
+                });
+            } else {
+                notifEnabled = false;
+                localStorage.setItem('topper_notif', 'false');
+            }
+        }
+
+        // Audio System
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playSound(type) {
+            if (!soundEnabled) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            if (type === 'success') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(500, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(1000, audioCtx.currentTime + 0.1);
+                gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.5);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.5);
+            } else if (type === 'alert') {
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(200, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
+                gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.3);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.3);
+            }
+        }
+
+        // Confetti System (Continuous Top Rain)
+        function fireConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            
+            const particles = [];
+            const colors = ['#2563eb', '#22c55e', '#eab308', '#ec4899', '#f97316', '#8b5cf6', '#06b6d4', '#ffffff'];
+            
+            let spawnInterval;
+            let isSpawning = true;
+
+            // Spawn function
+            const spawn = () => {
+                for(let i=0; i<5; i++) { // Spawn 5 particles per tick
+                    particles.push({
+                        x: Math.random() * canvas.width,
+                        y: -20, // Start just above screen
+                        vx: (Math.random() - 0.5) * 5, // Spread left/right
+                        vy: Math.random() * 5 + 5, // Fast fall speed
+                        size: Math.random() * 10 + 5,
+                        color: colors[Math.floor(Math.random() * colors.length)],
+                        life: 1.0,
+                        decay: Math.random() * 0.005 + 0.002,
+                        rotation: Math.random() * 360,
+                        rotationSpeed: (Math.random() - 0.5) * 20,
+                        shape: Math.random() > 0.5 ? 'circle' : 'rect'
+                    });
+                }
+            };
+
+            // Start Spawning continuously
+            spawnInterval = setInterval(spawn, 30);
+            
+            // Stop Spawning after 2.5 seconds
+            setTimeout(() => {
+                isSpawning = false;
+                clearInterval(spawnInterval);
+            }, 2500);
+
+            function animate() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                let active = false;
+                
+                // Loop backwards to allow splicing
+                for(let i = particles.length - 1; i >= 0; i--) {
+                    const p = particles[i];
+                    
+                    if(p.y < canvas.height + 50 && p.life > 0) {
+                        active = true;
+                        p.x += p.vx;
+                        p.y += p.vy;
+                        p.rotation += p.rotationSpeed;
+                        p.life -= p.decay;
+
+                        ctx.save();
+                        ctx.translate(p.x, p.y);
+                        ctx.rotate(p.rotation * Math.PI / 180);
+                        ctx.globalAlpha = Math.max(0, p.life);
+                        ctx.fillStyle = p.color;
+                        
+                        if (p.shape === 'circle') {
+                            ctx.beginPath();
+                            ctx.arc(0, 0, p.size/2, 0, Math.PI * 2);
+                            ctx.fill();
+                        } else {
+                            ctx.fillRect(-p.size/2, -p.size/2, p.size, p.size);
+                        }
+                        ctx.restore();
+                    } else {
+                        particles.splice(i, 1);
+                    }
+                }
+
+                if(active || isSpawning) requestAnimationFrame(animate);
+                else ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+            animate();
+        }
+
+        function getDayType(dayIndex) {
+            if (dayIndex === 0 || dayIndex === 3) return 'REST'; // Sun (0), Wed (3)
+            if (dayIndex === 6) return 'FUN'; // Sat (6)
+            return 'REGULAR'; // Mon, Tue, Thu, Fri
+        }
+
+        function getFormattedTime(date) {
+            let hours = date.getHours();
+            let minutes = date.getMinutes();
+            let ampm = hours >= 12 ? 'PM' : 'AM';
+            hours = hours % 12;
+            hours = hours ? hours : 12;
+            minutes = minutes < 10 ? '0' + minutes : minutes;
+            return `${hours}:${minutes} ${ampm}`;
+        }
+
+        function checkDailyReset() {
+            const lastDate = localStorage.getItem('topper_last_date');
+            const todayDate = new Date().toDateString();
+
+            if (lastDate !== todayDate) {
+                // Reset tasks
+                Object.keys(localStorage).forEach(key => {
+                    if (key.startsWith('topper_task_')) {
+                        localStorage.removeItem(key);
+                    }
+                });
+                // Reset Water
+                localStorage.setItem('topper_water_current', '0');
+                
+                // Set new date
+                localStorage.setItem('topper_last_date', todayDate);
+                
+                // Reload to reflect changes if we were already open, 
+                // but since this runs on load, it just ensures state is clean
+            }
+        }
+
+        function renderTimeline() {
+            const container = document.getElementById('timeline-container');
+            container.innerHTML = '';
+
+            const today = new Date();
+            const currentDayIndex = today.getDay(); 
+            const dayType = getDayType(currentDayIndex);
+            
+            let totalTasks = 0;
+            let completedTasks = 0;
+
+            // --- REST DAY VISUALIZATION ---
+            if (dayType === 'REST') {
+                container.innerHTML += `
+                    <div class="p-6 bg-gradient-to-br from-teal-900/50 to-emerald-900/30 border-2 border-teal-500/50 rounded-2xl mb-8 animate-breathe relative overflow-hidden">
+                        <div class="absolute -top-10 -right-10 w-32 h-32 bg-teal-500/20 rounded-full blur-2xl"></div>
+                        <div class="relative z-10">
+                            <h3 class="font-bold text-2xl flex items-center gap-3 text-teal-100 mb-4">
+                                <span class="text-3xl animate-float">🌿</span> RECOVERY MODE ACTIVE
+                            </h3>
+                            <div class="space-y-4">
+                                <div class="flex items-center gap-3 p-3 bg-teal-900/40 rounded-lg">
+                                    <div class="bg-teal-500/20 p-2 rounded text-xl">⏰</div>
+                                    <div>
+                                        <div class="font-bold text-teal-200">Wake up at 07:30 AM</div>
+                                        <div class="text-xs text-teal-400">Skip the 06:40 alarm. Sleep extra.</div>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-3 p-3 bg-teal-900/40 rounded-lg">
+                                    <div class="bg-teal-500/20 p-2 rounded text-xl">🚫</div>
+                                    <div>
+                                        <div class="font-bold text-teal-200">NO Sprinting or Jumping</div>
+                                        <div class="text-xs text-teal-400">Skip Phase 1 & 2. Let muscles repair.</div>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-3 p-3 bg-teal-900/40 rounded-lg">
+                                    <div class="bg-teal-500/20 p-2 rounded text-xl">📚</div>
+                                    <div>
+                                        <div class="font-bold text-teal-200">Extra Study / Reading</div>
+                                        <div class="text-xs text-teal-400">Focus on mental growth today.</div>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-3 p-3 bg-teal-900/40 rounded-lg">
+                                    <div class="bg-teal-500/20 p-2 rounded text-xl">🚶</div>
+                                    <div>
+                                        <div class="font-bold text-teal-200">Long, Slow Walk</div>
+                                        <div class="text-xs text-teal-400">Active recovery. Low intensity only.</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="text-center text-xs text-slate-500 uppercase tracking-widest mb-4">- Modified Routine Below -</div>
+                `;
+            } 
+            // --- FUN DAY VISUALIZATION ---
+            else if (dayType === 'FUN') {
+                container.innerHTML += `
+                    <div class="p-8 bg-party rounded-2xl mb-6 text-white shadow-2xl relative overflow-hidden group">
+                        <div class="absolute inset-0 bg-black/10"></div>
+                        <div class="relative z-10 flex flex-col items-center text-center">
+                            <div class="text-6xl mb-4 animate-bounce">🎮</div>
+                            <h3 class="font-black text-3xl tracking-tight mb-2">SATURDAY UNLOCKED</h3>
+                            <p class="text-purple-100 font-medium mb-6">System Sandbox Mode Enabled</p>
+                            <div class="mt-8 text-xs bg-black/20 px-4 py-2 rounded-full">
+                                No strict routine today. Have fun!
+                            </div>
+                        </div>
+                    </div>
+                `;
+                return; 
+            }
+
+            routineData.forEach(phase => {
+                const phaseEl = document.createElement('div');
+                let opacityClass = '';
+                let skipBadge = '';
+                
+                let phaseTotal = phase.items.length;
+                let phaseDone = 0;
+
+                if (dayType === 'REST') {
+                    if (phase.phaseId === 1 || phase.phaseId === 2 || phase.phaseId === 5) {
+                        opacityClass = 'opacity-40 grayscale pointer-events-none';
+                        skipBadge = '<span class="text-[10px] bg-slate-700 text-slate-300 px-2 py-0.5 rounded ml-2">🚫 SKIPPED</span>';
+                    }
+                }
+
+                phaseEl.className = `phase-card bg-slate-800 rounded-xl border border-slate-700 overflow-hidden ${opacityClass}`;
+                
+                let itemsHtml = phase.items.map(item => {
+                    const isChecked = localStorage.getItem(`topper_task_${item.id}`) === 'true';
+                    if (isChecked) phaseDone++;
+
+                    let displayTitle = item.title;
+                    
+                    if (item.id === 'drills' && (currentDayIndex === 1 || currentDayIndex === 4)) {
+                        displayTitle += ' <span class="text-yellow-400 font-extrabold text-xs border border-yellow-400 px-1 rounded ml-1">🔥 NORDIC CURLS</span>';
+                    }
+                    
+                    // CLASSES
+                    const rowClass = isChecked ? 'task-row-done border-l-4' : 'hover:bg-slate-700/30 border-l-4 border-l-transparent';
+                    const titleClass = isChecked ? 'task-text-done' : 'text-slate-200';
+
+                    return `
+                        <div id="task-${item.id}" class="task-item p-4 border-b border-slate-700/50 last:border-0 transition-all duration-300 ${rowClass}">
+                            <div class="flex gap-4">
+                                <div class="pt-1">
+                                    <label class="checkbox-wrapper cursor-pointer relative flex items-center justify-center w-6 h-6">
+                                        <input type="checkbox" class="checkbox-input peer appearance-none w-full h-full border-2 border-slate-500 rounded transition-all checked:bg-green-500 checked:border-green-500 cursor-pointer" onchange="toggleTask('${item.id}')" ${isChecked ? 'checked' : ''}>
+                                        <svg class="checkbox-tick absolute w-4 h-4 text-white opacity-0 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                                        </svg>
+                                    </label>
+                                </div>
+                                <div class="flex-1 cursor-pointer" onclick="showDetails('${item.id}')">
+                                    <div class="flex justify-between items-start mb-1">
+                                        <h4 class="font-bold transition-all ${titleClass}">${displayTitle}</h4>
+                                        <span class="text-xs font-mono text-slate-400 bg-slate-900 px-2 py-1 rounded">${item.start}</span>
+                                    </div>
+                                    <p class="text-sm text-slate-400 line-clamp-2">${item.desc}</p>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                const progressPct = (phaseDone / phaseTotal) * 100;
+                const progressColor = progressPct === 100 ? 'bg-green-500' : 'bg-blue-500';
+                const progressBar = `
+                    <div class="h-1 w-full bg-slate-700/50">
+                        <div class="${progressColor} h-full transition-all duration-500" style="width: ${progressPct}%"></div>
+                    </div>
+                `;
+
+                phaseEl.innerHTML = `
+                    <div class="p-3 ${phase.bg} border-b border-slate-700 flex items-center justify-between">
+                        <h2 class="font-bold ${phase.color} text-sm tracking-wider uppercase flex items-center">
+                            ${phase.icon} ${phase.title} ${skipBadge}
+                        </h2>
+                        <span class="text-xs font-mono text-slate-400">${phaseDone}/${phaseTotal}</span>
+                    </div>
+                    ${progressBar}
+                    <div>${itemsHtml}</div>
+                `;
+                container.appendChild(phaseEl);
+            });
+
+            container.innerHTML += `
+                <div class="mt-8 p-5 bg-slate-800/50 rounded-xl border border-slate-700 text-sm text-slate-400">
+                    <h3 class="text-slate-200 font-bold mb-3 uppercase tracking-wide">⚠️ The "Topper" Rules</h3>
+                    <ul class="space-y-2">
+                        <li><span class="text-blue-400 font-bold">1. Consistency:</span> Follow strictly on Mon, Tue, Thu, Fri.</li>
+                        <li><span class="text-blue-400 font-bold">2. Hydration:</span> Drink 2.5 Liters total per day.</li>
+                        <li><span class="text-blue-400 font-bold">3. Study Breaks:</span> 📵 NO PHONE. Stare at a wall or close eyes.</li>
+                        <li><span class="text-blue-400 font-bold">4. Rest Days (Wed & Sun):</span> Wake 07:30. No Sprints. Long walk.</li>
+                        <li><span class="text-blue-400 font-bold">5. Saturday:</span> Have fun. No routine.</li>
+                    </ul>
+                </div>
+            `;
+        }
+
+        function toggleTask(id) {
+            const key = `topper_task_${id}`;
+            const isNowDone = !(localStorage.getItem(key) === 'true'); // Toggle logic
+            
+            localStorage.setItem(key, isNowDone);
+
+            if (isNowDone) {
+                playSound('success');
+                
+                // --- CHECK FOR PHASE COMPLETION ---
+                let phaseCompleted = false;
+                // Find the phase this task belongs to
+                const parentPhase = routineData.find(p => p.items.some(i => i.id === id));
+                
+                if (parentPhase) {
+                    // Check if ALL items in this phase are now done
+                    const allDone = parentPhase.items.every(item => {
+                        if (item.id === id) return true; // We just set this to true
+                        return localStorage.getItem(`topper_task_${item.id}`) === 'true';
+                    });
+
+                    if (allDone) {
+                        phaseCompleted = true;
+                        fireConfetti(); // Fire only when whole phase is done
+                        new Notification("Topper Routine", { body: `🎉 ${parentPhase.title.split(':')[0]} Completed!` });
+                    }
+                }
+            }
+
+            renderTimeline(); 
+            updateActiveState();
+            checkStreak();
+        }
+
+        // --- STREAK LOGIC ---
+        function checkStreak() {
+            const todayStr = new Date().toDateString();
+            const lastCompletionDate = localStorage.getItem('topper_streak_date');
+            let streak = parseInt(localStorage.getItem('topper_streak') || '0');
+
+            // 1. Check for broken streak (if we missed yesterday)
+            if (lastCompletionDate && lastCompletionDate !== todayStr) {
+                const lastDate = new Date(lastCompletionDate);
+                const todayDate = new Date(todayStr);
+                const diffTime = Math.abs(todayDate - lastDate);
+                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)); 
+                
+                // If gap is > 1 day, streak is broken.
+                // Exception: If the missing day was Saturday (Day 6), we forgive it? 
+                // For simplicity: Strict Mode. You must open app to keep streak.
+                if (diffDays > 1) {
+                    streak = 0;
+                    localStorage.setItem('topper_streak', '0');
+                }
+            }
+
+            // 2. Calculate Completion for TODAY
+            const dayIndex = new Date().getDay();
+            
+            // Saturday Free Pass
+            if (dayIndex === 6) {
+                if (lastCompletionDate !== todayStr) {
+                    streak++;
+                    localStorage.setItem('topper_streak', streak);
+                    localStorage.setItem('topper_streak_date', todayStr);
+                    fireConfetti(); // Celebration for free streak!
+                }
+                document.getElementById('streak-count').innerText = `${streak} Days`;
+                return;
+            }
+
+            // Count Tasks
+            let totalTasks = 0;
+            let completedTasks = 0;
+            let isRestDay = (dayIndex === 0 || dayIndex === 3);
+
+            routineData.forEach(phase => {
+                // Skip phases on Rest Days logic
+                if (isRestDay && (phase.phaseId === 1 || phase.phaseId === 2 || phase.phaseId === 5)) return;
+                
+                phase.items.forEach(item => {
+                    totalTasks++;
+                    if (localStorage.getItem(`topper_task_${item.id}`) === 'true') {
+                        completedTasks++;
+                    }
+                });
+            });
+
+            // 3. Update Streak if Goal Met
+            if (totalTasks > 0 && completedTasks === totalTasks) {
+                if (lastCompletionDate !== todayStr) {
+                    // First time completing today
+                    streak++;
+                    localStorage.setItem('topper_streak', streak);
+                    localStorage.setItem('topper_streak_date', todayStr);
+                    fireConfetti(); // BIG celebration
+                    new Notification("Topper Routine", { body: `🔥 ${streak} Day Streak! Keep it up!` });
+                }
+            }
+
+            // Update UI
+            document.getElementById('streak-count').innerText = `${streak} Days`;
+        }
+
+        // --- HYDRATION LOGIC ---
+        function updateWaterDisplay() {
+            let current = parseInt(localStorage.getItem('topper_water_current') || '0');
+            const max = waterGoal; // Use dynamic goal
+            
+            document.getElementById('water-count').innerText = current;
+            document.querySelector('#water-count + span').innerText = `/ ${max} ml`;
+
+            const percent = Math.min((current / max) * 100, 100);
+            document.getElementById('water-bar').style.width = `${percent}%`;
+            
+            if (percent >= 100) {
+                document.getElementById('water-bar').classList.remove('bg-blue-400');
+                document.getElementById('water-bar').classList.add('bg-green-400');
+                // Only fire if we just hit it (basic check)
+                if (current === max) fireConfetti();
+            } else {
+                document.getElementById('water-bar').classList.add('bg-blue-400');
+                document.getElementById('water-bar').classList.remove('bg-green-400');
+            }
+        }
+
+        function addWater() {
+            let current = parseInt(localStorage.getItem('topper_water_current') || '0');
+            current += 250;
+            localStorage.setItem('topper_water_current', current);
+            updateWaterDisplay();
+        }
+
+        function removeWater() {
+            let current = parseInt(localStorage.getItem('topper_water_current') || '0');
+            current = Math.max(0, current - 250);
+            localStorage.setItem('topper_water_current', current);
+            updateWaterDisplay();
+        }
+
+        function showDetails(id) {
+            let item;
+            routineData.forEach(p => {
+                const found = p.items.find(i => i.id === id);
+                if (found) item = found;
+            });
+            if (!item) return;
+
+            document.getElementById('modal-title').innerHTML = item.title;
+            document.getElementById('modal-content').innerHTML = item.details;
+            
+            // Inject Edit Button into Modal Header
+            const modal = document.getElementById('info-modal').firstElementChild;
+            // Remove any existing edit button first to avoid duplicates
+            const existingBtn = modal.querySelector('.edit-btn-custom');
+            if (existingBtn) existingBtn.remove();
+
+            const editBtn = document.createElement('button');
+            editBtn.className = 'edit-btn-custom absolute top-3 right-12 text-slate-400 hover:text-blue-400 transition-colors';
+            editBtn.innerHTML = `
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                </svg>
+            `;
+            editBtn.onclick = () => {
+                closeModal();
+                openEditModal(id);
+            };
+            modal.appendChild(editBtn);
+
+            document.getElementById('info-modal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('info-modal').classList.add('hidden');
+        }
+
+        function openEditModal(id) {
+            let item;
+            routineData.forEach(p => {
+                const found = p.items.find(i => i.id === id);
+                if (found) item = found;
+            });
+            if (!item) return;
+
+            document.getElementById('edit-id').value = id;
+            document.getElementById('edit-title').value = item.title;
+            // Ensure time format matches input type="time" (HH:MM)
+            // routineData has format "HH:MM" or "HH:MM AM/PM" - wait, data is "06:40" etc.
+            // The data uses "06:40" format which works with input type="time"
+            document.getElementById('edit-start').value = item.start; 
+            document.getElementById('edit-end').value = item.end;
+            document.getElementById('edit-desc').value = item.desc;
+            document.getElementById('edit-details').value = item.details;
+
+            document.getElementById('edit-modal').classList.remove('hidden');
+        }
+
+        function closeEditModal() {
+            document.getElementById('edit-modal').classList.add('hidden');
+        }
+
+        function saveTaskEdit() {
+            const id = document.getElementById('edit-id').value;
+            const title = document.getElementById('edit-title').value;
+            const start = document.getElementById('edit-start').value;
+            const end = document.getElementById('edit-end').value;
+            const desc = document.getElementById('edit-desc').value;
+            const details = document.getElementById('edit-details').value;
+
+            let found = false;
+            routineData.forEach(p => {
+                const item = p.items.find(i => i.id === id);
+                if (item) {
+                    item.title = title;
+                    item.start = start;
+                    item.end = end;
+                    item.desc = desc;
+                    item.details = details;
+                    found = true;
+                }
+            });
+
+            if (found) {
+                localStorage.setItem('topper_custom_routine', JSON.stringify(routineData));
+                renderTimeline();
+                updateActiveState(); // Refresh timeline status
+                closeEditModal();
+                playSound('success'); // Feedback
+            }
+        }
+
+        function resetRoutine() {
+            if(confirm('Are you sure you want to reset the routine to default? All customizations will be lost.')) {
+                localStorage.removeItem('topper_custom_routine');
+                location.reload();
+            }
+        }
+
+        // --- CLOCK & ACTIVE STATE LOGIC ---
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('clock').innerText = getFormattedTime(now);
+            
+            const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+            const dayName = days[now.getDay()];
+            const dayType = getDayType(now.getDay());
+            document.getElementById('day-indicator').innerText = `${dayName} • ${dayType} DAY`;
+
+            updateActiveState(now);
+        }
+
+        function updateActiveState(now = new Date()) {
+            const currentMinutes = now.getHours() * 60 + now.getMinutes();
+            
+            // Reset styles
+            document.querySelectorAll('.task-item').forEach(el => {
+                el.classList.remove('active-task');
+            });
+
+            let statusText = "Relax / Free Time";
+            let statusColor = "bg-slate-700";
+            let nextEvent = null;
+            let activeFound = false;
+
+            const dayType = getDayType(now.getDay());
+            if (dayType === 'FUN') {
+                document.getElementById('status-badge').innerText = "Enjoy Saturday!";
+                document.getElementById('status-badge').className = "text-xs px-2 py-0.5 rounded-full bg-purple-600 inline-block";
+                document.getElementById('next-event-name').innerText = "No schedule today!";
+                return;
+            }
+
+            // Flatten items for easier "next" calculation
+            const allItems = [];
+            routineData.forEach(phase => {
+                phase.items.forEach(item => allItems.push(item));
+            });
+
+            // Find Active and Next
+            for (let i = 0; i < allItems.length; i++) {
+                const item = allItems[i];
+                const [startH, startM] = item.start.split(':').map(Number);
+                const [endH, endM] = item.end.split(':').map(Number);
+                
+                const startTotal = startH * 60 + startM;
+                let endTotal = endH * 60 + endM;
+                if (endTotal < startTotal) endTotal += 24 * 60;
+
+                if (currentMinutes >= startTotal && currentMinutes < endTotal) {
+                    const el = document.getElementById(`task-${item.id}`);
+                    if (el) {
+                        el.classList.add('active-task');
+                        
+                        // Fix: Only scroll if the active task has CHANGED (allows user to scroll freely otherwise)
+                        if (!activeFound && lastActiveTaskId !== item.id) {
+                            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            lastActiveTaskId = item.id;
+                        }
+                        
+                        activeFound = true;
+                        statusText = "NOW: " + item.title;
+                        statusColor = "bg-green-600 animate-pulse-slow";
+                        
+                        // If active, next is the one after
+                        if (i + 1 < allItems.length) nextEvent = allItems[i+1];
+                    }
+                } else if (currentMinutes < startTotal && !nextEvent) {
+                    // This is the first event in the future
+                    nextEvent = item;
+                    // If we haven't found an active one, and this is the first future one,
+                    // status is "Waiting for..."
+                    if (!activeFound && statusText === "Relax / Free Time") {
+                        statusText = "WAITING: " + item.title;
+                        statusColor = "bg-yellow-600";
+                    }
+                }
+            }
+
+            // Notifications
+            if (notifEnabled && nextEvent) {
+                const [nextH, nextM] = nextEvent.start.split(':').map(Number);
+                const nextTotal = nextH * 60 + nextM;
+                const diff = nextTotal - currentMinutes;
+
+                if (diff === 5 && !notifSentFor.includes(nextEvent.id)) {
+                    new Notification("Topper Routine", { body: `Get Ready! ${nextEvent.title} starts in 5 mins.` });
+                    playSound('alert');
+                    notifSentFor.push(nextEvent.id);
+                    // Clear old IDs to prevent memory leak
+                    if (notifSentFor.length > 10) notifSentFor.shift();
+                }
+            }
+
+            // Update Status Badge
+            const badge = document.getElementById('status-badge');
+            badge.innerText = statusText;
+            badge.className = `text-xs px-2 py-0.5 rounded-full ${statusColor} inline-block text-white truncate max-w-[150px] align-bottom`;
+            
+            // Update Day Progress
+            const dayStart = 6 * 60 + 40;
+            const dayEnd = 21 * 60 + 30;
+            let percentage = ((currentMinutes - dayStart) / (dayEnd - dayStart)) * 100;
+            percentage = Math.max(0, Math.min(100, percentage));
+            document.getElementById('day-progress').style.width = `${percentage}%`;
+
+            // Update Up Next Widget
+            if (nextEvent) {
+                const [nextH, nextM] = nextEvent.start.split(':').map(Number);
+                const nextTotal = nextH * 60 + nextM;
+                let diff = nextTotal - currentMinutes;
+                if (diff < 0) diff += 24 * 60; // Next day wrap around (edge case)
+                
+                const hrs = Math.floor(diff / 60);
+                const mins = diff % 60;
+                let timeStr = "";
+                if (hrs > 0) timeStr += `${hrs}h `;
+                timeStr += `${mins}m`;
+
+                document.getElementById('next-event-name').innerText = nextEvent.title;
+                document.getElementById('next-event-timer').innerText = `Starts in: ${timeStr}`;
+                document.getElementById('next-event-timer').className = diff < 15 ? "text-red-400 font-mono mt-1 font-bold animate-pulse" : "text-blue-400 font-mono mt-1";
+            } else {
+                document.getElementById('next-event-name').innerText = "Day Complete";
+                document.getElementById('next-event-timer').innerText = "Sleep Well 💤";
+            }
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            initSettings();
+            checkDailyReset();
+            renderTimeline();
+            updateWaterDisplay();
+            checkStreak(); // Init streak
+            setInterval(updateClock, 1000);
+            updateClock();
+        });
+
+        // Close modal on outside click
+        document.getElementById('info-modal').addEventListener('click', (e) => {
+            if (e.target.id === 'info-modal') closeModal();
+        });
+
+        // --- TIMER LOGIC ---
+        let timerInterval = null;
+        let timerTime = 50 * 60; // seconds
+        let timerRunning = false;
+
+        function toggleTimerModal() {
+            const modal = document.getElementById('timer-modal');
+            modal.classList.toggle('hidden');
+        }
+        
+        // Close timer modal on outside click
+        document.getElementById('timer-modal').addEventListener('click', (e) => {
+            if (e.target.id === 'timer-modal') toggleTimerModal();
+        });
+
+        function formatTimer(seconds) {
+            const m = Math.floor(seconds / 60);
+            const s = seconds % 60;
+            return `${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`;
+        }
+
+        function updateTimerDisplay() {
+            document.getElementById('timer-display').innerText = formatTimer(timerTime);
+            // Dynamic color based on context (Nap vs Work) could go here
+        }
+
+        function setTimer(minutes) {
+            pauseTimer();
+            timerTime = minutes * 60;
+            updateTimerDisplay();
+        }
+
+        function toggleTimerState() {
+            if (timerRunning) {
+                pauseTimer();
+            } else {
+                startTimer();
+            }
+        }
+
+        function startTimer() {
+            if (timerRunning) return;
+            timerRunning = true;
+            
+            // Update UI
+            document.getElementById('timer-btn-text').innerText = "PAUSE";
+            document.getElementById('timer-toggle-btn').classList.remove('bg-blue-600', 'hover:bg-blue-500');
+            document.getElementById('timer-toggle-btn').classList.add('bg-yellow-600', 'hover:bg-yellow-500');
+            document.getElementById('play-icon').innerHTML = '<path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" />';
+
+            timerInterval = setInterval(() => {
+                if (timerTime > 0) {
+                    timerTime--;
+                    updateTimerDisplay();
+                } else {
+                    // Timer Finished
+                    pauseTimer();
+                    // Simple vibration/alert
+                    if ("vibrate" in navigator) navigator.vibrate([500, 200, 500]);
+                    alert("⏰ Timer Finished!");
+                }
+            }, 1000);
+        }
+
+        function pauseTimer() {
+            timerRunning = false;
+            clearInterval(timerInterval);
+            
+            // Update UI
+            document.getElementById('timer-btn-text').innerText = "START";
+            document.getElementById('timer-toggle-btn').classList.add('bg-blue-600', 'hover:bg-blue-500');
+            document.getElementById('timer-toggle-btn').classList.remove('bg-yellow-600', 'hover:bg-yellow-500');
+            document.getElementById('play-icon').innerHTML = '<path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" />';
+        }
+
+        function resetTimer() {
+            pauseTimer();
+            timerTime = 50 * 60; // Default back to 50
+            updateTimerDisplay();
+        }
+
+    </script>
+</body>
+</html>
